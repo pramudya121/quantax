@@ -24,7 +24,7 @@ Availability of data and transactions depends on the selected wallet, the QMS Te
 | Chain ID | `19480` |
 | Native currency | QMS |
 | RPC | [rpc.testnet.qms.finance](https://rpc.testnet.qms.finance) |
-| Block explorer | [testnet.qmsscan.io](https://testnet.qmsscan.io) |
+| Block explorer | [testnet.qmsscan.io:443](https://testnet.qmsscan.io:443) |
 
 ### Deployed contracts
 
@@ -32,11 +32,20 @@ These addresses are configured by the application for QMS Testnet.
 
 | Contract | Address |
 | --- | --- |
-| Factory | [`0x97C305119f5D98aFd11bCD19a1ba8c27d68F3546`](https://testnet.qmsscan.io/address/0x97C305119f5D98aFd11bCD19a1ba8c27d68F3546) |
-| Router | [`0x3A153e8BcDe02F4Cf6C5eeECD9c83bC0296FFbD3`](https://testnet.qmsscan.io/address/0x3A153e8BcDe02F4Cf6C5eeECD9c83bC0296FFbD3) |
+| Factory | [`0x8705875084c72C0cDC01c1Ac36A807808c8E5850`](https://testnet.qmsscan.io/address/0x8705875084c72C0cDC01c1Ac36A807808c8E5850) |
+| Router | [`0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8`](https://testnet.qmsscan.io/address/0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8) |
 | Wrapped QMS (WQMS) | [`0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34`](https://testnet.qmsscan.io/address/0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34) |
-| Library | [`0x03D2D542100fa926de135a08B609c8538E45F6ee`](https://testnet.qmsscan.io/address/0x03D2D542100fa926de135a08B609c8538E45F6ee) |
-| Multicall | [`0x8705875084c72C0cDC01c1Ac36A807808c8E5850`](https://testnet.qmsscan.io/address/0x8705875084c72C0cDC01c1Ac36A807808c8E5850) |
+| UniswapV2 Library | [`0x0177E73214265D1d6f29a273155803Af5Bf47cFa`](https://testnet.qmsscan.io/address/0x0177E73214265D1d6f29a273155803Af5Bf47cFa) |
+| Multicall | [`0x05466944d61662225ad19916725975230bb5b2B7`](https://testnet.qmsscan.io/address/0x05466944d61662225ad19916725975230bb5b2B7) |
+| MultiPoolFarm | [`0x25E7345084F79efC1b296d0c4a1B664191544bC4`](https://testnet.qmsscan.io/address/0x25E7345084F79efC1b296d0c4a1B664191544bC4) |
+
+| Token | Address |
+| --- | --- |
+| QTX | `0x1C9FAFD0A5803d51EB2BEb9D54304cAe574734CF` |
+| BNB | `0x66E5cbb0325Ab93B42c16592Be91456cc195E427` |
+| ETH | `0xD63E956AA7F0c0B203119Ec0876731ABA04aAfCe` |
+| MON | `0xA5A90E43Df65AD62E45Edc526A1FD147cdDea6c8` |
+| HYPE | `0xcbB2710cd31c8d32a9519004ECd1bF458A43A478` |
 
 ## Tech stack
 

@@ -2,7 +2,7 @@
 import { QMS_CHAIN_ID } from './chains';
 
 export const FARMING_BY_CHAIN: Record<number, `0x${string}`> = {
-  [QMS_CHAIN_ID]: '0x13d99027d7019ca18B843da6f8198eDD40ba4eCE',
+  [QMS_CHAIN_ID]: '0x25E7345084F79efC1b296d0c4a1B664191544bC4',
 };
 
 // Legacy singleton — kept for backwards compatibility.

@@ -1,14 +1,12 @@
 import { createConfig, http } from 'wagmi';
 import { injected, walletConnect, coinbaseWallet } from 'wagmi/connectors';
-import { qmsTestnet, QMS_CHAIN_ID } from './chains';
+import { qmsTestnet, QMS_CHAIN_ID, QMS_RPC_URL } from './chains';
 
 export { qmsTestnet };
 
 export const WALLETCONNECT_PROJECT_ID = String(
   import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || ''
 ).trim();
-
-const QMS_RPC = 'https://rpc.testnet.qms.finance';
 
 export const config = createConfig({
   chains: [qmsTestnet],
@@ -61,6 +59,6 @@ export const config = createConfig({
     }),
   ],
   transports: {
-    [QMS_CHAIN_ID]: http(QMS_RPC, { retryCount: 1, retryDelay: 250 }),
+    [QMS_CHAIN_ID]: http(QMS_RPC_URL, { retryCount: 1, retryDelay: 250 }),
   },
 });

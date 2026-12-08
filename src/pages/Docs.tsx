@@ -61,13 +61,17 @@ const allNavItems = sidebarSections.flatMap(s => s.items);
 
 // Content sections data
 const contracts = [
-  { name: 'Factory', address: '0x97C305119f5D98aFd11bCD19a1ba8c27d68F3546', description: 'Creates new trading pairs' },
-  { name: 'Router', address: '0x3A153e8BcDe02F4Cf6C5eeECD9c83bC0296FFbD3', description: 'Handles swap routing' },
+  { name: 'Factory', address: '0x8705875084c72C0cDC01c1Ac36A807808c8E5850', description: 'Creates new trading pairs' },
+  { name: 'Router', address: '0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8', description: 'Handles swap routing' },
   { name: 'WQMS', address: '0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34', description: 'Wrapped QMS token' },
-  { name: 'Library', address: '0x03D2D542100fa926de135a08B609c8538E45F6ee', description: 'Helper functions' },
-  { name: 'Multicall', address: '0x8705875084c72C0cDC01c1Ac36A807808c8E5850', description: 'Batch contract calls' },
-  { name: 'Farming', address: '0xA5A90E43Df65AD62E45Edc526A1FD147cdDea6c8', description: 'MultiPool farming/staking' },
-  { name: 'QTX', address: '0x66E5cbb0325Ab93B42c16592Be91456cc195E427', description: 'Native DEX token' },
+  { name: 'UniswapV2 Library', address: '0x0177E73214265D1d6f29a273155803Af5Bf47cFa', description: 'AMM helper library' },
+  { name: 'Multicall', address: '0x05466944d61662225ad19916725975230bb5b2B7', description: 'Batch contract calls' },
+  { name: 'MultiPoolFarm', address: '0x25E7345084F79efC1b296d0c4a1B664191544bC4', description: 'MultiPool farming/staking' },
+  { name: 'QTX', address: '0x1C9FAFD0A5803d51EB2BEb9D54304cAe574734CF', description: 'QuantaX token' },
+  { name: 'BNB', address: '0x66E5cbb0325Ab93B42c16592Be91456cc195E427', description: 'Configured BNB token' },
+  { name: 'ETH', address: '0xD63E956AA7F0c0B203119Ec0876731ABA04aAfCe', description: 'Configured ETH token' },
+  { name: 'MON', address: '0xA5A90E43Df65AD62E45Edc526A1FD147cdDea6c8', description: 'Configured MON token' },
+  { name: 'HYPE', address: '0xcbB2710cd31c8d32a9519004ECd1bF458A43A478', description: 'Configured HYPE token' },
 ];
 
 const tokens = [
@@ -185,7 +189,7 @@ function SectionConnectWallet() {
           ['Chain ID', '19480'],
           ['RPC URL', 'https://rpc.testnet.qms.finance'],
           ['Currency Symbol', 'QMS'],
-          ['Block Explorer', 'https://testnet.qmsscan.io'],
+          ['Block Explorer', 'https://testnet.qmsscan.io:443'],
         ].map(([label, value]) => (
           <div key={label} className="flex justify-between text-sm">
             <span className="text-muted-foreground">{label}</span>
