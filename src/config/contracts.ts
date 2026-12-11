@@ -9,7 +9,6 @@ export interface ChainContracts {
   WETH: `0x${string}`; // wrapped native (WQMS)
   LIBRARY: `0x${string}`;
   MULTICALL: `0x${string}`;
-  FAUCET?: `0x${string}`;
 }
 
 export const CONTRACTS_BY_CHAIN: Record<number, ChainContracts> = {

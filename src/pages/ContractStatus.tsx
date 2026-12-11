@@ -31,7 +31,6 @@ function buildCore(chainId: number): Row[] {
     { name: 'Multicall', address: c.MULTICALL, status: 'done', hooks: ['Batched reads'] },
     { name: 'MultiPoolFarm', address: farm, status: 'done', hooks: ['/farming', '/admin/farming'] },
   ];
-  if (c.FAUCET) rows.push({ name: 'Faucet', address: c.FAUCET, status: 'done', notes: 'Testnet token faucet' });
   return rows;
 }
 
