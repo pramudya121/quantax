@@ -109,7 +109,7 @@ function FarmCard({
           abi: erc20Abi,
           functionName: 'allowance',
           args: [address, FARMING_CONTRACT],
-        })) as bigint;
+        } as never)) as bigint;
         if (!cancelled) setAllowance(a);
       } catch {
         if (!cancelled) setAllowance(0n);

@@ -39,8 +39,11 @@ export function warmCriticalRoutes() {
   if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
 
   const warmSwap = () => prefetchRoute('/swap');
-  if ('requestIdleCallback' in window) {
-    window.requestIdleCallback(warmSwap, { timeout: 2000 });
+  const requestIdleCallback = (window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  }).requestIdleCallback;
+  if (requestIdleCallback) {
+    requestIdleCallback.call(window, warmSwap, { timeout: 2000 });
   } else {
     window.setTimeout(warmSwap, 1200);
   }

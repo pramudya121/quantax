@@ -157,7 +157,7 @@ export default function Pools() {
                     sortBy === s.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  {s.icon}{s.label}
+                  {'icon' in s ? s.icon : null}{s.label}
                 </button>
               ))}
             </div>

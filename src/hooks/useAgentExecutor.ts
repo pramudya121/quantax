@@ -16,7 +16,7 @@ function resolveToken(symbol: string) {
 }
 
 async function readTokenDecimals(client: PublicClient, token: Address): Promise<number> {
-  const raw = await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' });
+  const raw = await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' } as never);
   const decimals = Number(raw);
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) {
     throw new Error('Token precision is unavailable; transaction canceled.');

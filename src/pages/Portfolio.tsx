@@ -551,6 +551,7 @@ export default function Portfolio() {
           logo: t.logo,
           address: t.address,
           isNative: t.isNative,
+          decimals: t.decimals,
         }))}
       />
     </div>

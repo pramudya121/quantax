@@ -7,7 +7,7 @@ import { isValidAmount as isValidAmountInput } from '@/lib/security';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ERC20_ABI } from '@/config/abis';
-import { QMS_CHAIN_ID } from '@/config/chains';
+import { QMS_CHAIN_ID, qmsTestnet } from '@/config/chains';
 import { cn } from '@/lib/utils';
 
 interface TokenOption {
@@ -99,6 +99,8 @@ export function SendTokenModal({ isOpen, onClose, tokens, initialSymbol }: SendT
       } else {
         writeContract({
           address: selectedToken.address as `0x${string}`,
+          account: address,
+          chain: qmsTestnet,
           abi: ERC20_ABI,
           functionName: 'transfer',
           args: [recipient as `0x${string}`, amountUnits],
