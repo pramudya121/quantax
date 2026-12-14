@@ -2,7 +2,8 @@ import { SEO } from '@/components/seo/SEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, Clock, ExternalLink, Copy, FileCode } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, Copy, FileCode, RefreshCw, AlertTriangle } from 'lucide-react';
+import { useContractHealth } from '@/hooks/useContractHealth';
 import {
   CONTRACTS_BY_CHAIN,
   TOKEN_LIST_BY_CHAIN,
@@ -14,24 +15,30 @@ import { toast } from 'sonner';
 interface Row {
   name: string;
   address: string;
-  status: 'done' | 'pending';
+  status: boolean | null;
   notes?: string;
   hooks?: string[];
 }
 
-function buildCore(chainId: number): Row[] {
+function buildCore(
+  chainId: number,
+  deployed: Record<string, boolean | null> = {},
+  routerWeth?: string | null,
+): Row[] {
   const c = CONTRACTS_BY_CHAIN[chainId];
   const farm = FARMING_BY_CHAIN[chainId];
-  const wrappedLabel = 'WQMS';
-  const rows: Row[] = [
-    { name: 'UniswapV2Factory', address: c.FACTORY, status: 'done', hooks: ['useLiquidityPools', 'CreatePool'] },
-    { name: 'UniswapV2Router02', address: c.ROUTER, status: 'done', hooks: ['useSwapRouter', 'Liquidity', 'Swap'] },
-    { name: `${wrappedLabel} (WETH9)`, address: c.WETH, status: 'done', hooks: ['Wrap/Unwrap', 'Native swap'] },
-    { name: 'UniswapV2Library', address: c.LIBRARY, status: 'done', notes: 'Helper (no public functions)' },
-    { name: 'Multicall', address: c.MULTICALL, status: 'done', hooks: ['Batched reads'] },
-    { name: 'MultiPoolFarm', address: farm, status: 'done', hooks: ['/farming', '/admin/farming'] },
+  const status = (address: string) => deployed[address.toLowerCase()] ?? null;
+  return [
+    { name: 'UniswapV2Factory', address: c.FACTORY, status: status(c.FACTORY), hooks: ['useLiquidityPools', 'CreatePool'] },
+    { name: 'UniswapV2Router02', address: c.ROUTER, status: status(c.ROUTER), hooks: ['useSwapRouter', 'Liquidity', 'Swap'] },
+    { name: 'WQMS (standalone wrapper)', address: c.WETH, status: status(c.WETH), hooks: ['Wrap/Unwrap'], notes: 'The router’s WETH() deployment is listed separately when it differs.' },
+    ...(routerWeth && routerWeth.toLowerCase() !== c.WETH.toLowerCase()
+      ? [{ name: 'Router WETH (Router.WETH())', address: routerWeth, status: status(routerWeth), hooks: ['Native swap/liquidity routes'] }]
+      : []),
+    { name: 'UniswapV2Library', address: c.LIBRARY, status: status(c.LIBRARY), notes: 'Helper library (no public UI actions)' },
+    { name: 'Multicall', address: c.MULTICALL, status: status(c.MULTICALL), hooks: ['Verified batched reads'] },
+    { name: 'MultiPoolFarm', address: farm, status: status(farm), hooks: ['/farming', '/admin/farming'] },
   ];
-  return rows;
 }
 
 function shorten(a: string) {
@@ -48,13 +55,17 @@ function RowItem({ row, explorer }: { row: Row; explorer: string }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-sm">{row.name}</span>
-          {row.status === 'done' ? (
+          {row.status === true ? (
             <Badge className="bg-success/20 text-success border-success/40 gap-1">
-              <CheckCircle2 className="w-3 h-3" /> Live
+              <CheckCircle2 className="w-3 h-3" /> Deployed
+            </Badge>
+          ) : row.status === false ? (
+            <Badge variant="destructive" className="gap-1">
+              <AlertTriangle className="w-3 h-3" /> No bytecode
             </Badge>
           ) : (
             <Badge variant="outline" className="gap-1 text-warning border-warning/40">
-              <Clock className="w-3 h-3" /> Pending
+              <Clock className="w-3 h-3" /> Not verified
             </Badge>
           )}
         </div>
@@ -84,10 +95,20 @@ function RowItem({ row, explorer }: { row: Row; explorer: string }) {
   );
 }
 
+function HealthValue({ label, value, healthy }: { label: string; value: string; healthy?: boolean }) {
+  return (
+    <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2.5">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-1 text-sm font-medium ${healthy === false ? 'text-warning' : healthy ? 'text-success' : ''}`}>{value}</p>
+    </div>
+  );
+}
+
 function ChainSection({ chainId }: { chainId: number }) {
   const meta = getChainMeta(chainId);
   const explorer = meta.blockExplorers.default.url;
-  const core = buildCore(chainId);
+  const { data: health, isLoading, isFetching, isError, refetch } = useContractHealth(chainId);
+  const core = buildCore(chainId, health?.deployed, health?.routerWrappedToken);
   const tokens = TOKEN_LIST_BY_CHAIN[chainId].filter((t) => !t.isNative);
 
   return (
@@ -104,6 +125,46 @@ function ChainSection({ chainId }: { chainId: number }) {
         </a>
       </div>
 
+      <div className="rounded-xl border border-border/50 bg-background/50 p-4 mb-6">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 className="font-semibold">On-chain health checks</h3>
+            <p className="text-xs text-muted-foreground mt-1">Live reads verify the factory, router and deployed Multicall path.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching} aria-label="Refresh contract health checks">
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
+        {isError && !health ? (
+          <p role="status" className="text-sm text-warning">Could not query the QMS RPC. Deployment status is unverified.</p>
+        ) : isLoading ? (
+          <p role="status" className="text-sm text-muted-foreground">Checking deployed bytecode and contract reads…</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <HealthValue label="Factory pairs" value={health?.pairCount === null || health?.pairCount === undefined ? 'Unavailable' : health.pairCount.toString()} />
+            <HealthValue
+              label="Router WETH()"
+              value={health?.routerWrappedToken ? `On-chain: ${shorten(health.routerWrappedToken)}` : 'Unavailable'}
+              healthy={health?.routerWrappedToken ? health.deployed[health.routerWrappedToken.toLowerCase()] === true : false}
+            />
+            <HealthValue
+              label="Router → Factory"
+              value={health?.routerFactory
+                ? health.routerFactory.toLowerCase() === CONTRACTS_BY_CHAIN[chainId].FACTORY.toLowerCase()
+                  ? 'Matches configured Factory'
+                  : `Mismatch: ${shorten(health.routerFactory)}`
+                : 'Unavailable'}
+              healthy={health?.routerFactory?.toLowerCase() === CONTRACTS_BY_CHAIN[chainId].FACTORY.toLowerCase()}
+            />
+            <HealthValue
+              label="Multicall aggregate"
+              value={health?.multicallVerified ? `Verified at block ${health.blockNumber}` : 'Unavailable or failed'}
+              healthy={health?.multicallVerified}
+            />
+          </div>
+        )}
+      </div>
+
       <h3 className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Core Contracts</h3>
       <div className="space-y-2 mb-5">
         {core.map((r) => <RowItem key={r.address} row={r} explorer={explorer} />)}
@@ -115,7 +176,7 @@ function ChainSection({ chainId }: { chainId: number }) {
           <RowItem
             key={t.address}
             explorer={explorer}
-            row={{ name: `${t.symbol} — ${t.name}`, address: t.address, status: 'done' }}
+            row={{ name: `${t.symbol} — ${t.name}`, address: t.address, status: health?.deployed[t.address.toLowerCase()] ?? null }}
           />
         ))}
       </div>

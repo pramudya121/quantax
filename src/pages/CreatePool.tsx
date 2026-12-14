@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TokenSelector } from '@/components/swap/TokenSelector';
 import { getTokenList, TokenInfo, getContracts } from '@/config/contracts';
-import { useFactory, useGetPair, useApprove, useTokenAllowance, useTokenBalance, useRouter, useRefreshWalletBalances } from '@/hooks/useContract';
+import { useFactory, useGetPair, useApprove, useTokenAllowance, useTokenBalance, useRouter, useRouterWETH, useRefreshWalletBalances } from '@/hooks/useContract';
 import { MovingBorder } from '@/components/ui/aceternity/MovingBorder';
 import { BackgroundGradient } from '@/components/ui/aceternity/BackgroundGradient';
 import { Spotlight } from '@/components/ui/magic/Spotlight';
@@ -33,6 +33,7 @@ export default function CreatePool() {
 
   const factory = useFactory();
   const router = useRouter();
+  const { data: routerWETH, isLoading: routerWETHLoading } = useRouterWETH();
   const { approve: approveA, isPending: approvingA, isSuccess: approvedA, hash: approveAHash } = useApprove();
   const { approve: approveB, isPending: approvingB, isSuccess: approvedB, hash: approveBHash } = useApprove();
 
@@ -40,8 +41,8 @@ export default function CreatePool() {
   const { data: nativeBalance } = useBalance({ address });
 
   // Check if pair exists
-  const tokenAForPair = tokenA ? (tokenA.isNative ? C.WETH : tokenA.address) : undefined;
-  const tokenBForPair = tokenB ? (tokenB.isNative ? C.WETH : tokenB.address) : undefined;
+  const tokenAForPair = tokenA ? (tokenA.isNative ? routerWETH : tokenA.address) : undefined;
+  const tokenBForPair = tokenB ? (tokenB.isNative ? routerWETH : tokenB.address) : undefined;
 
   const { data: pairAddress, refetch: refetchPair } = useGetPair(
     tokenAForPair as `0x${string}` | undefined,
@@ -83,7 +84,9 @@ export default function CreatePool() {
   const needsApprovalB = tokenB && !tokenB.isNative && needsTokenApproval(amountBBigInt, allowanceB);
 
   const isSameUnderlyingPair = !!tokenAForPair && !!tokenBForPair && tokenAForPair.toLowerCase() === tokenBForPair.toLowerCase();
-  const canProceed = tokenA && tokenB && !isSameUnderlyingPair;
+  const usesNativeToken = Boolean(tokenA?.isNative || tokenB?.isNative);
+  const canResolvePair = !usesNativeToken || Boolean(routerWETH);
+  const canProceed = tokenA && tokenB && !isSameUnderlyingPair && canResolvePair;
   const hasAmounts = amountA && amountB && parseFloat(amountA) > 0 && parseFloat(amountB) > 0;
 
   // Balance helpers
@@ -174,8 +177,13 @@ export default function CreatePool() {
 
   const handleCreatePair = () => {
     if (!tokenA || !tokenB) return;
-    const addressA = tokenA.isNative ? C.WETH : tokenA.address;
-    const addressB = tokenB.isNative ? C.WETH : tokenB.address;
+    if ((tokenA.isNative || tokenB.isNative) && !routerWETH) {
+      toast.error('Router wrapped-native address is unavailable. No pair was created.');
+      return;
+    }
+    const addressA = tokenA.isNative ? routerWETH : tokenA.address;
+    const addressB = tokenB.isNative ? routerWETH : tokenB.address;
+    if (!addressA || !addressB) return;
     toast.loading('Creating pool...', { id: 'create-pool' });
     setStep('create');
     factory.createPair(addressA as `0x${string}`, addressB as `0x${string}`);
@@ -340,6 +348,10 @@ export default function CreatePool() {
                       <p className="text-sm text-warning flex items-center gap-1">
                         <AlertCircle className="w-3 h-3" /> QMS/WQMS adalah underlying yang sama. Gunakan fitur Swap untuk Wrap/Unwrap.
                       </p>
+                    ) : usesNativeToken && !canResolvePair ? (
+                      <p role="status" className="text-sm text-warning flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" /> {routerWETHLoading ? 'Checking the router’s native asset…' : 'Router native asset is unavailable; pair actions are disabled.'}
+                      </p>
                     ) : pairExists && step === 'select' ? (
                       <p className="text-sm text-success flex items-center gap-1">
                         <Check className="w-3 h-3" /> Pool exists - go to Liquidity page to add more
@@ -474,7 +486,7 @@ export default function CreatePool() {
                 ) : isSameUnderlyingPair ? (
                   <>Invalid Pair (Use Swap Wrap/Unwrap)</>
                 ) : !canProceed ? (
-                  <>Select Tokens</>
+                  usesNativeToken && routerWETHLoading ? <>Checking Router WETH…</> : <>Select Tokens</>
                 ) : !hasAmounts ? (
                   <>Enter Amounts</>
                 ) : (

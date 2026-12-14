@@ -31,6 +31,12 @@ export function useFindRoutes(
 ) {
   const chainId = useChainId();
   const C = getContracts(chainId);
+  const { data: routerWETH } = useReadContract({
+    address: C.ROUTER,
+    abi: ROUTER_ABI,
+    functionName: 'WETH',
+    query: { enabled: isSupportedChain(chainId) },
+  });
   const BRIDGE_TOKENS = useMemo(() => getBridgeTokens(chainId), [chainId]);
 
   // Build list of candidate pairs to check
@@ -68,7 +74,7 @@ export function useFindRoutes(
     const found: SwapRoute[] = [];
     const getSymbol = (addr: string) => {
       const t = getTokenList(chainId).find(t => {
-        const tAddr = t.isNative ? C.WETH : t.address;
+        const tAddr = t.isNative ? (routerWETH as `0x${string}` | undefined) ?? C.WETH : t.address;
         return tAddr.toLowerCase() === addr.toLowerCase();
       });
       return t?.symbol || addr.slice(0, 6);
@@ -106,7 +112,7 @@ export function useFindRoutes(
     }
 
     return found;
-  }, [fromAddr, toAddr, pairResults, chainId, C, BRIDGE_TOKENS]);
+  }, [fromAddr, toAddr, pairResults, chainId, C, BRIDGE_TOKENS, routerWETH]);
 
   return { routes, isLoading };
 }
