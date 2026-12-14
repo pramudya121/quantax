@@ -6,6 +6,7 @@ import { getContracts, getTokenBySymbol } from '@/config/contracts';
 import { QMS_CHAIN_ID } from '@/config/chains';
 import { FARMING_ABI, getFarmingContract } from '@/config/farming';
 import type { AgentAction } from '@/components/chat/agentTools';
+import { useRouterWETH } from '@/hooks/useContract';
 
 const DEADLINE_SECS = 60 * 20;
 
@@ -30,6 +31,7 @@ export function useAgentExecutor() {
   const { address } = useAccount();
   const publicClient = usePublicClient() as any;
   const C = getContracts(chainId);
+  const { data: routerWETH } = useRouterWETH();
   const FARM = getFarmingContract(chainId);
   const { writeContractAsync } = useWriteContract();
 
@@ -56,6 +58,10 @@ export function useAgentExecutor() {
       if (chainId !== QMS_CHAIN_ID) throw new Error('Switch to QMS Testnet before executing this action.');
       if (!publicClient) throw new Error('QMS Testnet RPC client is unavailable.');
       const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECS);
+      const getRouterWrappedNative = (): Address => {
+        if (!routerWETH) throw new Error('Router wrapped-native address is unavailable; native operation canceled.');
+        return routerWETH as Address;
+      };
 
       switch (action.type) {
         case 'wrap': {
@@ -85,8 +91,8 @@ export function useAgentExecutor() {
           if (from.isNative && to.symbol === 'WQMS') return execute({ type: 'wrap', amount: action.amount });
           if (from.symbol === 'WQMS' && to.isNative) return execute({ type: 'unwrap', amount: action.amount });
 
-          const fromAddr = (from.isNative ? C.WETH : from.address) as Address;
-          const toAddr = (to.isNative ? C.WETH : to.address) as Address;
+          const fromAddr = (from.isNative ? getRouterWrappedNative() : from.address) as Address;
+          const toAddr = (to.isNative ? getRouterWrappedNative() : to.address) as Address;
           const path: Address[] = [fromAddr, toAddr];
 
           // Quote
@@ -163,11 +169,13 @@ export function useAgentExecutor() {
           const b = resolveToken(action.tokenB);
           const lpAmount = parseUnits(action.lpAmount, 18);
           // Resolve pair address
+          const tokenAAddress = (a.isNative ? getRouterWrappedNative() : a.address) as Address;
+          const tokenBAddress = (b.isNative ? getRouterWrappedNative() : b.address) as Address;
           const pair = (await publicClient.readContract({
             address: C.FACTORY as Address,
             abi: [{ inputs: [{type: 'address'},{type: 'address'}], name: 'getPair', outputs: [{type:'address'}], stateMutability:'view', type:'function' }],
             functionName: 'getPair',
-            args: [(a.isNative ? C.WETH : a.address) as Address, (b.isNative ? C.WETH : b.address) as Address],
+            args: [tokenAAddress, tokenBAddress],
           })) as Address;
           if (!pair || pair === '0x0000000000000000000000000000000000000000') throw new Error('Pair not found');
           await ensureAllowance(pair, C.ROUTER as Address, lpAmount);
@@ -184,7 +192,7 @@ export function useAgentExecutor() {
             publicClient.readContract({ address: pair, abi: pairAbi, functionName: 'totalSupply' }) as Promise<bigint>,
           ]);
           if (totalSupply === 0n) throw new Error('Pool has no liquidity');
-          const aAddr = (a.isNative ? C.WETH : a.address).toLowerCase();
+          const aAddr = tokenAAddress.toLowerCase();
           const aIsToken0 = token0.toLowerCase() === aAddr;
           const reserveA = aIsToken0 ? reserves[0] : reserves[1];
           const reserveB = aIsToken0 ? reserves[1] : reserves[0];
@@ -260,7 +268,7 @@ export function useAgentExecutor() {
         }
       }
     },
-    [address, ensureAllowance, publicClient, writeContractAsync, chainId],
+    [address, ensureAllowance, publicClient, writeContractAsync, chainId, routerWETH, C, FARM],
   );
 
   return { execute, isConnected: !!address };
