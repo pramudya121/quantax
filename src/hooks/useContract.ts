@@ -224,6 +224,45 @@ export function useRouter() {
     });
   };
 
+  const removeLiquidityWithPermit = (
+    tokenA: `0x${string}`,
+    tokenB: `0x${string}`,
+    liquidity: bigint,
+    amountAMin: bigint,
+    amountBMin: bigint,
+    to: `0x${string}`,
+    deadline: bigint,
+    approveMax: boolean,
+    v: number,
+    r: `0x${string}`,
+    s: `0x${string}`
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER,
+    abi: ROUTER_ABI,
+    functionName: 'removeLiquidityWithPermit',
+    args: [tokenA, tokenB, liquidity, amountAMin, amountBMin, to, deadline, approveMax, v, r, s],
+    gas: 600_000n,
+  });
+
+  const removeLiquidityETHWithPermit = (
+    token: `0x${string}`,
+    liquidity: bigint,
+    amountTokenMin: bigint,
+    amountETHMin: bigint,
+    to: `0x${string}`,
+    deadline: bigint,
+    approveMax: boolean,
+    v: number,
+    r: `0x${string}`,
+    s: `0x${string}`
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER,
+    abi: ROUTER_ABI,
+    functionName: 'removeLiquidityETHWithPermit',
+    args: [token, liquidity, amountTokenMin, amountETHMin, to, deadline, approveMax, v, r, s],
+    gas: 600_000n,
+  });
+
   return {
     swapExactETHForTokens,
     swapExactTokensForETH,
@@ -237,6 +276,8 @@ export function useRouter() {
     addLiquidityETH,
     removeLiquidity,
     removeLiquidityETH,
+    removeLiquidityWithPermit,
+    removeLiquidityETHWithPermit,
     hash, 
     isPending, 
     isConfirming, 
@@ -399,6 +440,41 @@ export function usePairAllowance(
     query: { enabled: chainId === QMS_CHAIN_ID && !!pairAddress && !!ownerAddress && pairAddress !== '0x0000000000000000000000000000000000000000' },
   });
   return { ...result, data: result.data as bigint | undefined };
+}
+
+export function usePairPermitData(
+  pairAddress: `0x${string}` | undefined,
+  ownerAddress: `0x${string}` | undefined
+) {
+  const chainId = useChainId();
+  const enabled = chainId === QMS_CHAIN_ID && !!pairAddress && !!ownerAddress &&
+    pairAddress !== '0x0000000000000000000000000000000000000000';
+  const domainSeparatorQuery = useReadContract({
+    address: pairAddress,
+    abi: PAIR_ABI,
+    functionName: 'DOMAIN_SEPARATOR',
+    query: { enabled },
+  });
+  const nonceQuery = useReadContract({
+    address: pairAddress,
+    abi: PAIR_ABI,
+    functionName: 'nonces',
+    args: ownerAddress ? [ownerAddress] : undefined,
+    query: { enabled },
+  });
+  const nameQuery = useReadContract({
+    address: pairAddress,
+    abi: PAIR_ABI,
+    functionName: 'name',
+    query: { enabled },
+  });
+
+  return {
+    domainSeparator: domainSeparatorQuery.data as `0x${string}` | undefined,
+    nonce: nonceQuery.data as bigint | undefined,
+    name: nameQuery.data as string | undefined,
+    isLoading: domainSeparatorQuery.isLoading || nonceQuery.isLoading || nameQuery.isLoading,
+  };
 }
 
 export function useApprovePair() {
