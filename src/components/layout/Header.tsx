@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ArrowLeftRight, Droplets, LayoutGrid, BarChart3, Wallet, BookOpen, Home, Sprout } from 'lucide-react';
+import { Menu, X, ArrowLeftRight, Droplets, LayoutGrid, BarChart3, Wallet, BookOpen, Home, Sprout, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WalletButton } from '@/components/wallet/WalletButton';
 import { NetworkSelector } from '@/components/layout/NetworkSelector';
@@ -17,6 +17,7 @@ const navItems = [
   { name: 'Liquidity', path: '/liquidity', icon: Droplets },
   { name: 'Pools', path: '/pools', icon: LayoutGrid },
   { name: 'Farm', path: '/farming', icon: Sprout },
+  { name: 'Factory Admin', path: '/admin/factory', icon: Shield },
   { name: 'Analytics', path: '/analytics', icon: BarChart3 },
   { name: 'Portfolio', path: '/portfolio', icon: Wallet },
   { name: 'Docs', path: '/docs', icon: BookOpen },

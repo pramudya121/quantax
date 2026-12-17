@@ -2,15 +2,15 @@ import { SEO } from '@/components/seo/SEO';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Minus, Loader2, Check, ExternalLink, Droplets, Info, Calculator, TrendingUp, Wallet, Shield, AlertCircle } from 'lucide-react';
-import { useAccount, useBalance } from 'wagmi';
+import { useAccount, useBalance, useSignTypedData } from 'wagmi';
 import { useChainId } from 'wagmi';
-import { parseEther, formatEther, parseUnits, formatUnits } from 'viem';
+import { encodeAbiParameters, formatEther, formatUnits, keccak256, parseEther, parseSignature, parseUnits, stringToHex } from 'viem';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useTokenBalance, useRouter, useApprove, useTokenAllowance, useGetPair, usePairReserves, useApprovePair, usePairBalance, usePairAllowance, usePairTokens, usePairTotalSupply, useRouterWETH, useFactory, useRefreshWalletBalances } from '@/hooks/useContract';
+import { useTokenBalance, useRouter, useApprove, useTokenAllowance, useGetPair, usePairReserves, useApprovePair, usePairBalance, usePairAllowance, usePairTokens, usePairTotalSupply, usePairPermitData, useRouterWETH, useFactory, useRefreshWalletBalances } from '@/hooks/useContract';
 import { useTransactionHistory } from '@/hooks/useTransactionHistory';
-import { getContracts, getTokenList, TokenInfo } from '@/config/contracts';
+import { getContracts, getTokenList, QMS_CHAIN_ID, TokenInfo } from '@/config/contracts';
 import { TokenSelector } from '@/components/swap/TokenSelector';
 import { TextGenerateEffect } from '@/components/ui/aceternity/TextGenerateEffect';
 import { MovingBorder } from '@/components/ui/aceternity/MovingBorder';
@@ -27,9 +27,24 @@ import { SlippageDeadlineControls } from '@/components/tx/SlippageDeadlineContro
 
 const MAX_UINT256 = 2n ** 256n - 1n; // Still needed for LP token approval only
 const NATIVE_GAS_RESERVE = 0.01;
+const PERMIT_DOMAIN_TYPE_HASH = keccak256(stringToHex('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
+
+function getPermitDomainSeparator(name: string, verifyingContract: `0x${string}`, chainId: number) {
+  return keccak256(encodeAbiParameters(
+    [{ type: 'bytes32' }, { type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint256' }, { type: 'address' }],
+    [
+      PERMIT_DOMAIN_TYPE_HASH,
+      keccak256(stringToHex(name)),
+      keccak256(stringToHex('1')),
+      BigInt(chainId),
+      verifyingContract,
+    ]
+  ));
+}
 
 export default function Liquidity() {
   const { address, isConnected } = useAccount();
+  const { signTypedDataAsync, isPending: isPermitSigning } = useSignTypedData();
   const refreshWalletBalances = useRefreshWalletBalances();
   const { isCorrectNetwork, switchToQMS } = useWallet();
   const { addTransaction } = useTransactionHistory();
@@ -137,6 +152,13 @@ export default function Liquidity() {
   const { data: lpBalance, refetch: refetchLpBalance } = usePairBalance(validPair, address);
   const { data: lpAllowance, refetch: refetchLpAllowance } = usePairAllowance(validPair, address);
   const { data: lpTotalSupply } = usePairTotalSupply(validPair);
+  const { domainSeparator: lpPermitDomainSeparator, nonce: lpPermitNonce, name: lpPermitName, isLoading: isPermitDataLoading } = usePairPermitData(validPair, address);
+  const [isPermitSubmitting, setIsPermitSubmitting] = useState(false);
+  const isLPPermitAvailable = useMemo(() => {
+    if (!validPair || !lpPermitDomainSeparator || lpPermitNonce === undefined || !lpPermitName) return false;
+    const expectedDomainSeparator = getPermitDomainSeparator(lpPermitName, validPair, chainId);
+    return expectedDomainSeparator.toLowerCase() === lpPermitDomainSeparator.toLowerCase();
+  }, [validPair, lpPermitDomainSeparator, lpPermitNonce, lpPermitName, chainId]);
   
   const isPoolDataLoading = isSameUnderlyingPair ? false : (isPairLoading || (!!validPair && isReservesLoading));
 
@@ -264,6 +286,7 @@ export default function Liquidity() {
   useEffect(() => {
     if (router.isSuccess && router.hash) {
       const txType: 'add_liquidity' | 'remove_liquidity' = activeTab === 'add' ? 'add_liquidity' : 'remove_liquidity';
+      toast.dismiss('remove-liq');
       toast.success(activeTab === 'add' ? 'Liquidity Added!' : 'Liquidity Removed!', {
         description: `Transaction confirmed on-chain`,
         action: {
@@ -294,6 +317,7 @@ export default function Liquidity() {
   useEffect(() => {
     if (router.error) {
       toast.error('Transaction Failed', {
+        id: 'remove-liq',
         description: router.error.message.slice(0, 100),
       });
     }
@@ -538,6 +562,88 @@ export default function Liquidity() {
       router.removeLiquidityETH(token.address as `0x${string}`, liquidityToRemove, tokenMin, ethMin, address, deadline);
     } else {
       router.removeLiquidity(tokenA.address as `0x${string}`, tokenB.address as `0x${string}`, liquidityToRemove, minA, minB, address, deadline);
+    }
+  };
+
+  const handleRemoveLiquidityWithPermit = async () => {
+    if (!address || !tokenA || !tokenB || !validPair || !lpBalance || !isLPPermitAvailable ||
+      lpPermitNonce === undefined || !lpPermitName || !lpPermitDomainSeparator) return;
+    if (chainId !== QMS_CHAIN_ID) {
+      toast.error('Switch to QMS Testnet before signing an LP permit.');
+      return;
+    }
+
+    const liquidity = (lpBalance * BigInt(removePercent)) / 100n;
+    if (liquidity <= 0n || !lpTotalSupply || lpTotalSupply === 0n || reserveA === 0n || reserveB === 0n) {
+      toast.error('Liquidity data is not ready. Refresh the pair and try again.');
+      return;
+    }
+    if (lpAllowance === undefined || lpAllowance >= liquidity) {
+      toast.error('Permit is not needed', { description: 'The router allowance is already sufficient or still loading.' });
+      return;
+    }
+    if (isSameUnderlyingPair) {
+      toast.error('Pair tidak valid untuk remove liquidity');
+      return;
+    }
+
+    const deadline = getSafeDeadline(deadlineMinutes);
+    const expectedA = (reserveA * liquidity) / lpTotalSupply;
+    const expectedB = (reserveB * liquidity) / lpTotalSupply;
+    const minA = (expectedA * slippageBps) / 10000n;
+    const minB = (expectedB * slippageBps) / 10000n;
+
+    setIsPermitSubmitting(true);
+    toast.loading('Sign LP permit in your wallet...', { id: 'remove-liq' });
+    try {
+      const signature = await signTypedDataAsync({
+        account: address,
+        domain: {
+          name: lpPermitName,
+          version: '1',
+          chainId,
+          verifyingContract: validPair,
+        },
+        types: {
+          Permit: [
+            { name: 'owner', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' },
+          ],
+        },
+        primaryType: 'Permit',
+        message: {
+          owner: address,
+          spender: C.ROUTER,
+          value: liquidity,
+          nonce: lpPermitNonce,
+          deadline,
+        },
+      });
+      const { v, r, s } = parseSignature(signature);
+      if (v === undefined) throw new Error('The wallet returned an invalid permit signature.');
+      toast.loading('Submitting liquidity removal...', { id: 'remove-liq' });
+
+      if (tokenA.isNative || tokenB.isNative) {
+        const token = tokenA.isNative ? tokenB : tokenA;
+        const tokenMin = tokenA.isNative ? minB : minA;
+        const nativeMin = tokenA.isNative ? minA : minB;
+        router.removeLiquidityETHWithPermit(
+          token.address as `0x${string}`, liquidity, tokenMin, nativeMin, address, deadline, false, Number(v), r, s
+        );
+      } else {
+        router.removeLiquidityWithPermit(
+          tokenA.address as `0x${string}`, tokenB.address as `0x${string}`, liquidity,
+          minA, minB, address, deadline, false, Number(v), r, s
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Permit signing failed.';
+      toast.error('Could not sign LP permit', { id: 'remove-liq', description: message.slice(0, 140) });
+    } finally {
+      setIsPermitSubmitting(false);
     }
   };
 
@@ -1043,6 +1149,29 @@ export default function Liquidity() {
                             <>Approve LP Tokens</>
                           )}
                         </Button>
+                        {isLPPermitAvailable ? (
+                          <div className="space-y-2 rounded-lg border border-border/70 bg-background/50 p-3">
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              Skip the separate approval transaction: sign once to authorize only the selected LP amount and remove liquidity.
+                            </p>
+                            <Button
+                              onClick={handleRemoveLiquidityWithPermit}
+                              variant="secondary"
+                              className="w-full h-11"
+                              disabled={isPermitSigning || isPermitSubmitting || isLoading || isPermitDataLoading}
+                            >
+                              {isPermitSigning || isPermitSubmitting ? (
+                                <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Signing & submitting...</>
+                              ) : (
+                                <>Sign permit & remove</>
+                              )}
+                            </Button>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground" role="status">
+                            {isPermitDataLoading ? 'Checking LP permit support…' : 'Permit is not available for this pair. Use the standard LP approval above.'}
+                          </p>
+                        )}
                       </div>
                     )}
 
