@@ -11,7 +11,7 @@ import { TokenSelector } from './TokenSelector';
 import { PriceImpactWarning } from './PriceImpactWarning';
 import { getTokenList, TokenInfo, getContracts } from '@/config/contracts';
 import { useRouter, useApprove, useTokenBalance, useTokenAllowance, useGetPair, usePairReserves, usePairTokens, useWETH, useRouterWETH, useRefreshWalletBalances } from '@/hooks/useContract';
-import { useBestRoute } from '@/hooks/useSwapRouter';
+import { useBestRoute, useBestRouteForOutput } from '@/hooks/useSwapRouter';
 import { RouteComparison } from './RouteComparison';
 import { useWallet } from '@/hooks/useWallet';
 import { usePriceImpact, useTokenPrices } from '@/hooks/usePrices';
@@ -35,6 +35,8 @@ export function SwapCard() {
   const [toToken, setToToken] = useState<TokenInfo | null>(tokenList[2]);
   const [fromAmount, setFromAmount] = useState('');
   const [toAmount, setToAmount] = useState('');
+  const [tradeMode, setTradeMode] = useState<'exact-input' | 'exact-output'>('exact-input');
+  const [feeOnTransfer, setFeeOnTransfer] = useState(false);
   const [slippage, setSlippage] = useState(0.5);
   const [showSettings, setShowSettings] = useState(false);
   const [showWalletModal, setShowWalletModal] = useState(false);
@@ -111,7 +113,7 @@ export function SwapCard() {
     return (toToken.isNative ? wethAddress : toToken.address) as `0x${string}`;
   }, [toToken, wethAddress]);
 
-  const amountIn = useMemo(() => {
+  const typedAmountIn = useMemo(() => {
     if (!fromAmount || !fromToken) return undefined;
     try {
       const amount = parseUnits(fromAmount.startsWith('.') ? `0${fromAmount}` : fromAmount, fromToken.decimals ?? 18);
@@ -120,13 +122,35 @@ export function SwapCard() {
       return undefined;
     }
   }, [fromAmount, fromToken]);
+  const requestedAmountOut = useMemo(() => {
+    if (!toAmount || !toToken) return undefined;
+    try {
+      const amount = parseUnits(toAmount.startsWith('.') ? `0${toAmount}` : toAmount, toToken.decimals ?? 18);
+      return amount > 0n ? amount : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [toAmount, toToken]);
 
-  // Multi-hop routing: find best path automatically
-  const { bestRoute, allRoutes, allQuotes, isLoading: isRouteLoading, hasRoute } = useBestRoute(
-    isWrapUnwrap ? undefined : fromAddr,
-    isWrapUnwrap ? undefined : toAddr,
-    isWrapUnwrap ? undefined : amountIn
-  );
+  const routeFrom = isWrapUnwrap ? undefined : fromAddr;
+  const routeTo = isWrapUnwrap ? undefined : toAddr;
+  const inputQuote = useBestRoute(routeFrom, routeTo, tradeMode === 'exact-input' ? typedAmountIn : undefined);
+  const outputQuote = useBestRouteForOutput(routeFrom, routeTo, tradeMode === 'exact-output' && !feeOnTransfer ? requestedAmountOut : undefined);
+  const exactOutputBest = outputQuote.bestRoute;
+  const amountIn = tradeMode === 'exact-output' ? exactOutputBest?.inputAmount : typedAmountIn;
+  const bestRoute = useMemo(() => {
+    if (tradeMode !== 'exact-output') return inputQuote.bestRoute;
+    if (!exactOutputBest || !requestedAmountOut) return null;
+    return {
+      route: exactOutputBest.route,
+      amountsOut: [exactOutputBest.inputAmount, requestedAmountOut],
+      outputAmount: requestedAmountOut,
+    };
+  }, [tradeMode, inputQuote.bestRoute, exactOutputBest, requestedAmountOut]);
+  const allRoutes = tradeMode === 'exact-output' ? outputQuote.allRoutes : inputQuote.allRoutes;
+  const allQuotes = inputQuote.allQuotes;
+  const isRouteLoading = tradeMode === 'exact-output' ? outputQuote.isLoading : inputQuote.isLoading;
+  const hasRoute = tradeMode === 'exact-output' ? outputQuote.hasRoute : inputQuote.hasRoute;
 
   const swapPath = useMemo(() => {
     if (isWrapUnwrap || !bestRoute) return [];
@@ -338,13 +362,22 @@ export function SwapCard() {
   useEffect(() => {
     if (isWrapUnwrap) {
       setToAmount(fromAmount);
-    } else if (isRouteLoading || !amountsOut || amountsOut.length <= 1) {
+      return;
+    }
+    if (tradeMode === 'exact-output') {
+      const quotedInput = exactOutputBest && fromToken
+        ? formatUnits(exactOutputBest.inputAmount, fromToken.decimals ?? 18)
+        : '';
+      if (quotedInput !== fromAmount) setFromAmount(quotedInput);
+      return;
+    }
+    if (isRouteLoading || !amountsOut || amountsOut.length <= 1) {
       setToAmount('');
     } else {
       const outputAmount = formatUnits(amountsOut[amountsOut.length - 1], toToken?.decimals ?? 18);
       setToAmount(outputAmount);
     }
-  }, [amountsOut, toToken, fromAmount, isWrapUnwrap, isRouteLoading]);
+  }, [amountsOut, toToken, fromToken, fromAmount, isWrapUnwrap, isRouteLoading, tradeMode, exactOutputBest]);
 
   const handleSwapTokens = () => {
     const temp = fromToken;
@@ -433,20 +466,32 @@ export function SwapCard() {
       value: fromToken.isNative ? parseEther(fromAmount).toString() : undefined,
     });
 
-    if (fromToken.isNative) {
-      const ethPath = swapPath[0].toLowerCase() === wethAddress.toLowerCase() 
-        ? swapPath 
-        : [wethAddress, ...swapPath.slice(1)];
-      router.swapExactETHForTokens(minOutput, ethPath, address, deadline, parseEther(fromAmount));
+    if (tradeMode === 'exact-output') {
+      const amountOut = requestedAmountOut;
+      const inputBufferBps = BigInt(Math.ceil(slippage * 100));
+      const maxInput = (amountIn! * (10000n + inputBufferBps)) / 10000n;
+      if (!amountOut) return;
+      if (fromToken.isNative) {
+        const ethPath = swapPath[0].toLowerCase() === wethAddress.toLowerCase() ? swapPath : [wethAddress, ...swapPath.slice(1)];
+        router.swapETHForExactTokens(amountOut, ethPath, address, deadline, maxInput);
+      } else if (toToken.isNative) {
+        const ethPath = swapPath[swapPath.length - 1].toLowerCase() === wethAddress.toLowerCase() ? swapPath : [...swapPath.slice(0, -1), wethAddress];
+        router.swapTokensForExactETH(amountOut, maxInput, ethPath, address, deadline);
+      } else {
+        router.swapTokensForExactTokens(amountOut, maxInput, swapPath, address, deadline);
+      }
+    } else if (fromToken.isNative) {
+      const ethPath = swapPath[0].toLowerCase() === wethAddress.toLowerCase() ? swapPath : [wethAddress, ...swapPath.slice(1)];
+      if (feeOnTransfer) router.swapExactETHForTokensSupportingFeeOnTransferTokens(minOutput, ethPath, address, deadline, parseEther(fromAmount));
+      else router.swapExactETHForTokens(minOutput, ethPath, address, deadline, parseEther(fromAmount));
     } else if (toToken.isNative) {
-      const ethPath = swapPath[swapPath.length - 1].toLowerCase() === wethAddress.toLowerCase()
-        ? swapPath
-        : [...swapPath.slice(0, -1), wethAddress];
-      router.swapExactTokensForETH(amountIn!, minOutput, ethPath, address, deadline);
+      const ethPath = swapPath[swapPath.length - 1].toLowerCase() === wethAddress.toLowerCase() ? swapPath : [...swapPath.slice(0, -1), wethAddress];
+      if (feeOnTransfer) router.swapExactTokensForETHSupportingFeeOnTransferTokens(amountIn!, minOutput, ethPath, address, deadline);
+      else router.swapExactTokensForETH(amountIn!, minOutput, ethPath, address, deadline);
     } else {
-      router.swapExactTokensForTokens(amountIn!, minOutput, swapPath, address, deadline);
+      router.swapExactTokensForTokens(amountIn!, minOutput, swapPath, address, deadline, feeOnTransfer);
     }
-  }, [address, fromToken, toToken, fromAmount, toAmount, isWrapUnwrap, isWrapping, amountsOut, slippage, swapPath, amountIn, wethAddress, cooldown, fromBalance, needsApproval, allowance, hasLiquidity, router, weth]);
+  }, [address, fromToken, toToken, fromAmount, toAmount, isWrapUnwrap, isWrapping, amountsOut, slippage, swapPath, amountIn, requestedAmountOut, tradeMode, feeOnTransfer, wethAddress, cooldown, fromBalance, needsApproval, allowance, hasLiquidity, router, weth]);
 
   handleSwapRef.current = handleSwap;
 
@@ -590,6 +635,14 @@ export function SwapCard() {
                   className="overflow-hidden"
                 >
                   <div className="p-3 sm:p-4 rounded-xl bg-muted/30 border border-border/40 space-y-3">
+                    <div className="flex gap-2" role="group" aria-label="Swap amount mode">
+                      <Button size="sm" variant={tradeMode === 'exact-input' ? 'default' : 'outline'} onClick={() => { setTradeMode('exact-input'); setFeeOnTransfer(false); }} className="flex-1">Exact input</Button>
+                      <Button size="sm" variant={tradeMode === 'exact-output' ? 'default' : 'outline'} onClick={() => { setTradeMode('exact-output'); setFeeOnTransfer(false); }} className="flex-1">Exact output</Button>
+                    </div>
+                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border/50 px-3 text-sm">
+                      <span>Fee-on-transfer token</span>
+                      <input type="checkbox" checked={feeOnTransfer} onChange={(event) => { setFeeOnTransfer(event.target.checked); if (event.target.checked) setTradeMode('exact-input'); }} className="size-4 accent-primary" />
+                    </label>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium">Slippage Tolerance</span>
                       <div className="flex items-center gap-2">
@@ -662,9 +715,10 @@ export function SwapCard() {
                     type="text"
                     inputMode="decimal"
                     placeholder="0.0" 
-                    value={fromAmount} 
+                    value={fromAmount}
+                    readOnly={tradeMode === 'exact-output'}
                     onChange={(e) => setFromAmount(sanitizeAmountInput(e.target.value, fromToken?.decimals ?? 18))}
-                    className="text-xl sm:text-2xl font-bold bg-transparent border-none p-0 h-auto focus-visible:ring-0 placeholder:text-muted-foreground/30" 
+                    className="text-xl sm:text-2xl font-bold bg-transparent border-none p-0 h-auto focus-visible:ring-0 placeholder:text-muted-foreground/30"
                   />
                   {fromWqmsValue > 0 && (
                     <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5">
@@ -736,12 +790,20 @@ export function SwapCard() {
                     </div>
                   ) : (
                     <>
-                      <div className={cn(
-                        "text-xl sm:text-2xl font-bold transition-colors",
-                        toAmount ? "text-foreground" : "text-muted-foreground/30"
-                      )}>
-                        {toAmount || '0.0'}
-                      </div>
+                      {tradeMode === 'exact-output' ? (
+                        <Input
+                          aria-label="Exact amount to receive"
+                          inputMode="decimal"
+                          value={toAmount}
+                          onChange={(event) => setToAmount(sanitizeAmountInput(event.target.value, toToken?.decimals ?? 18))}
+                          placeholder="0.0"
+                          className="h-auto border-none bg-transparent p-0 text-xl font-bold focus-visible:ring-0 sm:text-2xl"
+                        />
+                      ) : (
+                        <div className={cn("text-xl sm:text-2xl font-bold transition-colors", toAmount ? "text-foreground" : "text-muted-foreground/30")}>
+                          {toAmount || '0.0'}
+                        </div>
+                      )}
                       {toWqmsValue > 0 && (
                         <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5">
                           ≈ {toWqmsValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })} WQMS (spot estimate)

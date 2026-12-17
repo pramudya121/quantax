@@ -15,6 +15,7 @@ const loaders: Record<string, Loader> = {
   '/docs': () => import('@/pages/Docs'),
   '/farming': () => import('@/pages/Farming'),
   '/admin/farming': () => import('@/pages/AdminFarming'),
+  '/admin/factory': () => import('@/pages/AdminFactory'),
 };
 
 const warmed = new Set<string>();

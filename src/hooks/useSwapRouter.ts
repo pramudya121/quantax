@@ -174,3 +174,40 @@ export function useBestRoute(
     hasRoute: routes.length > 0,
   };
 }
+
+export function useBestRouteForOutput(
+  fromAddr: `0x${string}` | undefined,
+  toAddr: `0x${string}` | undefined,
+  amountOut: bigint | undefined
+) {
+  const chainId = useChainId();
+  const C = getContracts(chainId);
+  const { routes, isLoading: isRoutesLoading } = useFindRoutes(fromAddr, toAddr);
+  const { data: quoteResults, isLoading: isQuoting } = useReadContracts({
+    contracts: routes.map((route) => ({
+      address: C.ROUTER,
+      abi: ROUTER_ABI,
+      functionName: 'getAmountsIn',
+      args: [amountOut!, route.path],
+    })),
+    query: { enabled: routes.length > 0 && !!amountOut && amountOut > 0n },
+  });
+
+  const { bestRoute, allQuotes } = useMemo(() => {
+    if (!quoteResults) return { bestRoute: null, allQuotes: [] };
+    let best: { route: SwapRoute; amountsIn: bigint[]; inputAmount: bigint } | null = null;
+    const quotes: { route: SwapRoute; input: bigint }[] = [];
+    for (let i = 0; i < routes.length; i++) {
+      const result = quoteResults[i];
+      if (result.status !== 'success' || !result.result) continue;
+      const amounts = result.result as unknown as bigint[];
+      const input = amounts[0];
+      quotes.push({ route: routes[i], input });
+      if (!best || input < best.inputAmount) best = { route: routes[i], amountsIn: amounts, inputAmount: input };
+    }
+    quotes.sort((a, b) => (a.input < b.input ? -1 : a.input > b.input ? 1 : 0));
+    return { bestRoute: best, allQuotes: quotes };
+  }, [routes, quoteResults]);
+
+  return { bestRoute, allRoutes: routes, allQuotes, isLoading: isRoutesLoading || isQuoting, hasRoute: routes.length > 0 };
+}

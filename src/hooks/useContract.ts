@@ -91,15 +91,67 @@ export function useRouter() {
     amountOutMin: bigint,
     path: readonly `0x${string}`[],
     to: `0x${string}`,
-    deadline: bigint
+    deadline: bigint,
+    feeOnTransfer = false
   ) => {
     writeOnQms(writeContract as any, chainId, {
       address: C.ROUTER,
       abi: ROUTER_ABI,
-      functionName: 'swapExactTokensForTokens',
+      functionName: feeOnTransfer ? 'swapExactTokensForTokensSupportingFeeOnTransferTokens' : 'swapExactTokensForTokens',
       args: [amountIn, amountOutMin, [...path], to, deadline],
     });
   };
+
+  const swapETHForExactTokens = (
+    amountOut: bigint,
+    path: readonly `0x${string}`[],
+    to: `0x${string}`,
+    deadline: bigint,
+    value: bigint
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER, abi: ROUTER_ABI, functionName: 'swapETHForExactTokens',
+    args: [amountOut, [...path], to, deadline], value, gas: 300_000n,
+  });
+
+  const swapTokensForExactETH = (
+    amountOut: bigint,
+    amountInMax: bigint,
+    path: readonly `0x${string}`[],
+    to: `0x${string}`,
+    deadline: bigint
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER, abi: ROUTER_ABI, functionName: 'swapTokensForExactETH',
+    args: [amountOut, amountInMax, [...path], to, deadline], gas: 300_000n,
+  });
+
+  const swapTokensForExactTokens = (
+    amountOut: bigint,
+    amountInMax: bigint,
+    path: readonly `0x${string}`[],
+    to: `0x${string}`,
+    deadline: bigint
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER, abi: ROUTER_ABI, functionName: 'swapTokensForExactTokens',
+    args: [amountOut, amountInMax, [...path], to, deadline],
+  });
+
+  const swapExactETHForTokensSupportingFeeOnTransferTokens = (
+    amountOutMin: bigint, path: readonly `0x${string}`[], to: `0x${string}`,
+    deadline: bigint, value: bigint
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER, abi: ROUTER_ABI,
+    functionName: 'swapExactETHForTokensSupportingFeeOnTransferTokens',
+    args: [amountOutMin, [...path], to, deadline], value, gas: 300_000n,
+  });
+
+  const swapExactTokensForETHSupportingFeeOnTransferTokens = (
+    amountIn: bigint, amountOutMin: bigint, path: readonly `0x${string}`[],
+    to: `0x${string}`, deadline: bigint
+  ) => writeOnQms(writeContract as any, chainId, {
+    address: C.ROUTER, abi: ROUTER_ABI,
+    functionName: 'swapExactTokensForETHSupportingFeeOnTransferTokens',
+    args: [amountIn, amountOutMin, [...path], to, deadline], gas: 300_000n,
+  });
 
   const addLiquidity = (
     tokenA: `0x${string}`,
@@ -172,10 +224,15 @@ export function useRouter() {
     });
   };
 
-  return { 
-    swapExactETHForTokens, 
-    swapExactTokensForETH, 
+  return {
+    swapExactETHForTokens,
+    swapExactTokensForETH,
     swapExactTokensForTokens,
+    swapETHForExactTokens,
+    swapTokensForExactETH,
+    swapTokensForExactTokens,
+    swapExactETHForTokensSupportingFeeOnTransferTokens,
+    swapExactTokensForETHSupportingFeeOnTransferTokens,
     addLiquidity,
     addLiquidityETH,
     removeLiquidity,
@@ -195,6 +252,14 @@ export function useFactory() {
   const C = getContracts(chainId);
   const { writeContract, data: hash, isPending, error } = useWriteContract();
   const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash });
+  const feeToQuery = useReadContract({ address: C.FACTORY, abi: FACTORY_ABI, functionName: 'feeTo', query: { enabled: chainId === QMS_CHAIN_ID } });
+  const feeToSetterQuery = useReadContract({ address: C.FACTORY, abi: FACTORY_ABI, functionName: 'feeToSetter', query: { enabled: chainId === QMS_CHAIN_ID } });
+  const refetchFeeTo = feeToQuery.refetch;
+  const refetchFeeToSetter = feeToSetterQuery.refetch;
+  const refetchAdmin = useCallback(() => {
+    void refetchFeeTo();
+    void refetchFeeToSetter();
+  }, [refetchFeeTo, refetchFeeToSetter]);
 
   const createPair = (tokenA: `0x${string}`, tokenB: `0x${string}`) => {
     writeOnQms(writeContract as any, chainId, {
@@ -205,7 +270,21 @@ export function useFactory() {
     });
   };
 
-  return { createPair, hash, isPending, isConfirming, isSuccess, error };
+  const setFeeTo = (feeTo: `0x${string}`) => writeOnQms(writeContract as any, chainId, {
+    address: C.FACTORY, abi: FACTORY_ABI, functionName: 'setFeeTo', args: [feeTo],
+  });
+  const setFeeToSetter = (feeToSetter: `0x${string}`) => writeOnQms(writeContract as any, chainId, {
+    address: C.FACTORY, abi: FACTORY_ABI, functionName: 'setFeeToSetter', args: [feeToSetter],
+  });
+
+  return {
+    createPair, setFeeTo, setFeeToSetter,
+    feeTo: feeToQuery.data as `0x${string}` | undefined,
+    feeToSetter: feeToSetterQuery.data as `0x${string}` | undefined,
+    isReadingAdmin: feeToQuery.isLoading || feeToSetterQuery.isLoading,
+    refetchAdmin,
+    hash, isPending, isConfirming, isSuccess, error,
+  };
 }
 
 export function useGetPair(tokenA: `0x${string}` | undefined, tokenB: `0x${string}` | undefined) {
