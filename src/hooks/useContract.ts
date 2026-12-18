@@ -51,7 +51,12 @@ export function useRouter() {
   const chainId = useChainId();
   const C = getContracts(chainId);
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash });
+  const {
+    isLoading: isConfirming,
+    isSuccess,
+    data: receipt,
+    error: receiptError,
+  } = useWaitForTransactionReceipt({ hash });
 
   const swapExactETHForTokens = (
     amountOutMin: bigint, 
@@ -281,8 +286,10 @@ export function useRouter() {
     hash, 
     isPending, 
     isConfirming, 
-    isSuccess, 
+    isSuccess,
+    receipt,
     error,
+    receiptError,
     reset,
   };
 }

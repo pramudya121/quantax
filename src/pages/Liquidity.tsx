@@ -282,10 +282,11 @@ export default function Liquidity() {
     }
   }, [pairApproveSuccess, pairApproveHash]);
 
-  // Watch router success (add/remove liquidity)
+  // Only a successful on-chain receipt counts as a completed liquidity action.
   useEffect(() => {
-    if (router.isSuccess && router.hash) {
+    if (router.isSuccess && router.receipt?.status === 'success' && router.hash) {
       const txType: 'add_liquidity' | 'remove_liquidity' = activeTab === 'add' ? 'add_liquidity' : 'remove_liquidity';
+      toast.dismiss('add-liq');
       toast.dismiss('remove-liq');
       toast.success(activeTab === 'add' ? 'Liquidity Added!' : 'Liquidity Removed!', {
         description: `Transaction confirmed on-chain`,
@@ -311,17 +312,27 @@ export default function Liquidity() {
       refetchLpAllowance();
       void refreshWalletBalances(address);
     }
-  }, [router.isSuccess, router.hash, activeTab, refetchLpBalance, refetchLpAllowance, refreshWalletBalances, address]);
+  }, [router.isSuccess, router.receipt, router.hash, activeTab, refetchLpBalance, refetchLpAllowance, refreshWalletBalances, address]);
 
-  // Watch router error
+  // Surface wallet errors, provider errors, and reverted mined transactions.
   useEffect(() => {
-    if (router.error) {
-      toast.error('Transaction Failed', {
-        id: 'remove-liq',
-        description: router.error.message.slice(0, 100),
-      });
-    }
-  }, [router.error]);
+    const receiptReverted = router.receipt?.status === 'reverted';
+    const error = router.receiptError || router.error;
+    if (!error && !receiptReverted) return;
+
+    toast.error(receiptReverted || router.receiptError ? 'Transaksi gagal di blockchain' : 'Transaksi gagal dikirim', {
+      id: activeTab === 'add' ? 'add-liq' : 'remove-liq',
+      description: receiptReverted
+        ? 'Transaksi masuk ke blockchain tetapi ditolak. Buka View TX untuk melihat detail revert.'
+        : error?.message.slice(0, 180),
+      ...(router.hash ? {
+        action: {
+          label: 'Lihat TX',
+          onClick: () => window.open(`https://testnet.qmsscan.io/tx/${router.hash}`, '_blank', 'noopener,noreferrer'),
+        },
+      } : {}),
+    });
+  }, [router.error, router.receiptError, router.receipt, router.hash, activeTab]);
 
   // Auto-calculate the second token amount based on correctly-mapped reserves
   const calculateOptimalAmount = useCallback((inputAmount: string, isTokenA: boolean): string => {
@@ -420,19 +431,38 @@ export default function Liquidity() {
     toast.loading('Adding liquidity...', { id: 'add-liq' });
     const deadline = getSafeDeadline(deadlineMinutes);
 
+    // The router may use less than the desired amounts to preserve the pool ratio.
+    // Set minimums from those expected amounts, not from the raw inputs, or valid
+    // deposits with a different typed ratio revert with INSUFFICIENT_A/B_AMOUNT.
+    let expectedA = amountABigInt;
+    let expectedB = amountBBigInt;
+    if (reserveA > 0n && reserveB > 0n) {
+      const optimalB = (amountABigInt * reserveB) / reserveA;
+      if (optimalB <= amountBBigInt) {
+        expectedB = optimalB;
+      } else {
+        expectedA = (amountBBigInt * reserveA) / reserveB;
+      }
+    }
+
+    const minA = (expectedA * slippageBps) / 10000n;
+    const minB = (expectedB * slippageBps) / 10000n;
+
     if (tokenA.isNative || tokenB.isNative) {
       const token = tokenA.isNative ? tokenB : tokenA;
       const tokenAmount = tokenA.isNative ? amountBBigInt : amountABigInt;
-      const ethAmount = tokenA.isNative ? amountABigInt : amountBBigInt;
+      const nativeAmount = tokenA.isNative ? amountABigInt : amountBBigInt;
+      const minTokenAmount = tokenA.isNative ? minB : minA;
+      const minNativeAmount = tokenA.isNative ? minA : minB;
 
       router.addLiquidityETH(
         token.address as `0x${string}`,
         tokenAmount,
-        (tokenAmount * slippageBps) / 10000n,
-        (ethAmount * slippageBps) / 10000n,
+        minTokenAmount,
+        minNativeAmount,
         address,
         deadline,
-        ethAmount
+        nativeAmount
       );
     } else {
       router.addLiquidity(
@@ -440,13 +470,13 @@ export default function Liquidity() {
         tokenB.address as `0x${string}`,
         amountABigInt,
         amountBBigInt,
-        (amountABigInt * slippageBps) / 10000n,
-        (amountBBigInt * slippageBps) / 10000n,
+        minA,
+        minB,
         address,
         deadline
       );
     }
-  }, [address, tokenA, tokenB, amountA, amountB, amountABigInt, amountBBigInt, slippageBps, deadlineMinutes, router]);
+  }, [address, tokenA, tokenB, amountA, amountB, amountABigInt, amountBBigInt, reserveA, reserveB, slippageBps, deadlineMinutes, router]);
 
   const handleAddLiquidity = () => {
     if (!address || !tokenA || !tokenB || !amountA || !amountB) return;
