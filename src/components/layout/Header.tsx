@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ArrowLeftRight, Droplets, LayoutGrid, BarChart3, Wallet, BookOpen, Home, Sprout, Shield, Repeat } from 'lucide-react';
+import { Menu, X, ArrowLeftRight, Droplets, LayoutGrid, BarChart3, Wallet, BookOpen, Home, Sprout, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { WalletButton } from '@/components/wallet/WalletButton';
 import { NetworkSelector } from '@/components/layout/NetworkSelector';
@@ -14,7 +14,6 @@ import quantaxLogo from '@/assets/quantax-logo.jpg';
 const navItems = [
   { name: 'Home', path: '/', icon: Home },
   { name: 'Swap', path: '/swap', icon: ArrowLeftRight },
-  { name: 'Wrap', path: '/wrap', icon: Repeat },
   { name: 'Liquidity', path: '/liquidity', icon: Droplets },
   { name: 'Pools', path: '/pools', icon: LayoutGrid },
   { name: 'Farm', path: '/farming', icon: Sprout },
