@@ -17,7 +17,14 @@ import { formatUnits } from 'viem';
 import { getTokenPrice } from '@/lib/pricing';
 
 export default function Pools() {
-  const { pools, pairCount, isLoading, error, refetch } = useLiquidityPools();
+  const { pools: allPairs, isLoading, error, refetch } = useLiquidityPools();
+  // Pairs without reserves are leftovers from before the router migration;
+  // they reappear automatically once liquidity is added through the new router.
+  const pools = useMemo(
+    () => allPairs.filter(p => p.reserve0 > 0n && p.reserve1 > 0n),
+    [allPairs],
+  );
+  const pairCount = pools.length;
   const { prices } = useTokenPrices();
   const { stats: swapStats, isLoading: volumeLoading, volumeScanComplete } = useSwapVolume(pools, prices);
   const perPool = swapStats.perPool;
@@ -30,10 +37,9 @@ export default function Pools() {
   }, [perPool]);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [filter, setFilter] = useState<'all' | 'active' | 'empty'>('all');
   const [sortBy, setSortBy] = useState<'tvl' | 'volume'>('tvl');
 
-  const activePools = pools.filter(p => p.reserve0 > 0n && p.reserve1 > 0n).length;
+  const activePools = pools.length;
 
   const totalTVL = useMemo(() => {
     return pools.reduce((acc, pool) => {
@@ -53,16 +59,12 @@ export default function Pools() {
       const v1 = parseFloat(formatUnits(pool.reserve1, pool.token1?.decimals ?? 18)) * p1;
       return v0 + v1;
     };
-    const filtered = pools.filter(pool => {
-      const matchesSearch =
-        pool.token0Symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pool.token1Symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pool.pairAddress.toLowerCase().includes(searchQuery.toLowerCase());
-
-      if (filter === 'active') return matchesSearch && pool.reserve0 > 0n && pool.reserve1 > 0n;
-      if (filter === 'empty') return matchesSearch && (pool.reserve0 === 0n || pool.reserve1 === 0n);
-      return matchesSearch;
-    });
+    const q = searchQuery.toLowerCase();
+    const filtered = pools.filter(pool =>
+      pool.token0Symbol.toLowerCase().includes(q) ||
+      pool.token1Symbol.toLowerCase().includes(q) ||
+      pool.pairAddress.toLowerCase().includes(q)
+    );
     return filtered.sort((a, b) => {
       if (sortBy === 'tvl') return computeTvl(b) - computeTvl(a);
       if (sortBy === 'volume') {
@@ -70,7 +72,7 @@ export default function Pools() {
       }
       return 0;
     });
-  }, [pools, prices, searchQuery, filter, sortBy, perPool]);
+  }, [pools, prices, searchQuery, sortBy, perPool]);
 
   return (
     <div className="container mx-auto px-4 py-6 md:py-8 pb-24 lg:pb-8 relative min-h-screen">
@@ -125,22 +127,6 @@ export default function Pools() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 w-full md:w-48 lg:w-64 bg-muted/50"
               />
-            </div>
-
-            {/* Filter */}
-            <div className="flex bg-muted/50 rounded-lg p-1">
-              {(['all', 'active', 'empty'] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={cn(
-                    "px-2 md:px-3 py-1.5 rounded-md text-xs font-medium transition-colors capitalize",
-                    filter === f ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {f === 'active' ? '🟢 Active' : f === 'empty' ? '⚪ Empty' : 'All'}
-                </button>
-              ))}
             </div>
 
             {/* Sort */}
@@ -224,7 +210,7 @@ export default function Pools() {
               {pairCount === 0 ? 'No Pools Yet' : 'No Pools Found'}
             </h3>
             <p className="text-sm md:text-base text-muted-foreground mb-6">
-              {pairCount === 0 ? 'Be the first to create a liquidity pool!' : 'Try a different search or filter'}
+              {pairCount === 0 ? 'The router has been upgraded. Be the first to add liquidity to a new pool!' : 'Try a different search'}
             </p>
             <Link to="/create-pool">
               <Button className="btn-dragon">
