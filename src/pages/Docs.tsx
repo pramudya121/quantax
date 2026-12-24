@@ -62,8 +62,8 @@ const allNavItems = sidebarSections.flatMap(s => s.items);
 // Content sections data
 const contracts = [
   { name: 'Factory', address: '0x8705875084c72C0cDC01c1Ac36A807808c8E5850', description: 'Creates new trading pairs' },
-  { name: 'Router', address: '0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8', description: 'Handles swap routing' },
-  { name: 'WQMS', address: '0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34', description: 'Wrapped QMS token' },
+  { name: 'Router', address: '0x2a148962b95AeD00FFE53083C9711F47933d320c', description: 'Handles swap routing' },
+  { name: 'WQMS', address: '0x44692304DbBC87a9f06925118c19306ff5658Eb7', description: 'Wrapped QMS token' },
   { name: 'UniswapV2 Library', address: '0x0177E73214265D1d6f29a273155803Af5Bf47cFa', description: 'AMM helper library' },
   { name: 'Multicall', address: '0x05466944d61662225ad19916725975230bb5b2B7', description: 'Batch contract calls' },
   { name: 'MultiPoolFarm', address: '0x25E7345084F79efC1b296d0c4a1B664191544bC4', description: 'MultiPool farming/staking' },

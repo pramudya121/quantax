@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { WagmiProvider } from 'wagmi';
 
 import { config } from '@/config/wagmi';
@@ -77,6 +77,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<PageWrapper><Index /></PageWrapper>} />
       <Route path="/swap" element={<PageWrapper><Swap /></PageWrapper>} />
+      <Route path="/wrap" element={<Navigate to="/swap" replace />} />
       <Route path="/liquidity" element={<PageWrapper><Liquidity /></PageWrapper>} />
       <Route path="/pools" element={<PageWrapper><Pools /></PageWrapper>} />
       <Route path="/create-pool" element={<PageWrapper><CreatePool /></PageWrapper>} />

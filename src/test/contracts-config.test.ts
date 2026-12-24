@@ -14,9 +14,9 @@ describe('QMS Testnet deployment configuration', () => {
 
   it('retains WQMS and points AMM infrastructure at the supplied deployments', () => {
     const contracts = CONTRACTS_BY_CHAIN[QMS_CHAIN_ID];
-    expect(getWrappedNative(QMS_CHAIN_ID)).toBe('0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34');
+    expect(getWrappedNative(QMS_CHAIN_ID)).toBe('0x44692304DbBC87a9f06925118c19306ff5658Eb7');
     expect(contracts.FACTORY).toBe('0x8705875084c72C0cDC01c1Ac36A807808c8E5850');
-    expect(contracts.ROUTER).toBe('0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8');
+    expect(contracts.ROUTER).toBe('0x2a148962b95AeD00FFE53083C9711F47933d320c');
     expect(contracts.LIBRARY).toBe('0x0177E73214265D1d6f29a273155803Af5Bf47cFa');
     expect(contracts.MULTICALL).toBe('0x05466944d61662225ad19916725975230bb5b2B7');
   });
