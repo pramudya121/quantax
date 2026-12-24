@@ -15,6 +15,7 @@ import { warmCriticalRoutes } from '@/lib/prefetchRoutes';
 // only download when their page is visited. Cuts initial bundle dramatically.
 const Index = lazy(() => import("./pages/Index"));
 const Swap = lazy(() => import("./pages/Swap"));
+const Wrap = lazy(() => import("./pages/Wrap"));
 const Liquidity = lazy(() => import("./pages/Liquidity"));
 const Pools = lazy(() => import("./pages/Pools"));
 const Analytics = lazy(() => import("./pages/Analytics"));
@@ -77,6 +78,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<PageWrapper><Index /></PageWrapper>} />
       <Route path="/swap" element={<PageWrapper><Swap /></PageWrapper>} />
+      <Route path="/wrap" element={<PageWrapper><Wrap /></PageWrapper>} />
       <Route path="/liquidity" element={<PageWrapper><Liquidity /></PageWrapper>} />
       <Route path="/pools" element={<PageWrapper><Pools /></PageWrapper>} />
       <Route path="/create-pool" element={<PageWrapper><CreatePool /></PageWrapper>} />

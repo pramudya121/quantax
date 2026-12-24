@@ -7,6 +7,7 @@ type Loader = () => Promise<unknown>;
 const loaders: Record<string, Loader> = {
   '/': () => import('@/pages/Index'),
   '/swap': () => import('@/pages/Swap'),
+  '/wrap': () => import('@/pages/Wrap'),
   '/liquidity': () => import('@/pages/Liquidity'),
   '/pools': () => import('@/pages/Pools'),
   '/create-pool': () => import('@/pages/CreatePool'),

@@ -14,8 +14,8 @@ export interface ChainContracts {
 export const CONTRACTS_BY_CHAIN: Record<number, ChainContracts> = {
   [QMS_CHAIN_ID]: {
     FACTORY: '0x8705875084c72C0cDC01c1Ac36A807808c8E5850',
-    ROUTER: '0x7b277d0387ccDFC395Eae0EFe2321765afAb37c8',
-    WETH: '0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34', // WQMS
+    ROUTER: '0x2a148962b95AeD00FFE53083C9711F47933d320c',
+    WETH: '0x44692304DbBC87a9f06925118c19306ff5658Eb7', // WQMS
     LIBRARY: '0x0177E73214265D1d6f29a273155803Af5Bf47cFa',
     MULTICALL: '0x05466944d61662225ad19916725975230bb5b2B7',
   },
@@ -52,7 +52,7 @@ export interface TokenInfo {
 
 const QMS_TOKENS: TokenInfo[] = [
   { address: 'native', symbol: 'QMS', name: 'QMS', decimals: 18, logoURI: '/tokens/qms.svg', isNative: true },
-  { address: '0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34', symbol: 'WQMS', name: 'Wrapped QMS', decimals: 18, logoURI: '/tokens/qms.svg' },
+  { address: '0x44692304DbBC87a9f06925118c19306ff5658Eb7', symbol: 'WQMS', name: 'Wrapped QMS', decimals: 18, logoURI: '/tokens/qms.svg' },
   { address: '0x1C9FAFD0A5803d51EB2BEb9D54304cAe574734CF', symbol: 'QTX', name: 'QuantaX Token', decimals: 18, logoURI: '/tokens/qtx.svg' },
   { address: '0x66E5cbb0325Ab93B42c16592Be91456cc195E427', symbol: 'BNB', name: 'Binance Coin', decimals: 18, logoURI: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png' },
   { address: '0xD63E956AA7F0c0B203119Ec0876731ABA04aAfCe', symbol: 'ETH', name: 'Ethereum', decimals: 18, logoURI: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1027.png' },
@@ -67,7 +67,7 @@ export const TOKEN_LIST_BY_CHAIN: Record<number, TokenInfo[]> = {
 export const TOKEN_LIST: TokenInfo[] = QMS_TOKENS;
 
 export const TOKENS = {
-  WQMS: '0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34',
+  WQMS: '0x44692304DbBC87a9f06925118c19306ff5658Eb7',
   QTX: '0x1C9FAFD0A5803d51EB2BEb9D54304cAe574734CF',
   BNB: '0x66E5cbb0325Ab93B42c16592Be91456cc195E427',
   ETH: '0xD63E956AA7F0c0B203119Ec0876731ABA04aAfCe',
