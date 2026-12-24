@@ -77,7 +77,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<PageWrapper><Index /></PageWrapper>} />
       <Route path="/swap" element={<PageWrapper><Swap /></PageWrapper>} />
-      <Route path="/wrap" element={<Navigate to="/swap?tab=wrap" replace />} />
+      <Route path="/wrap" element={<Navigate to="/swap" replace />} />
       <Route path="/liquidity" element={<PageWrapper><Liquidity /></PageWrapper>} />
       <Route path="/pools" element={<PageWrapper><Pools /></PageWrapper>} />
       <Route path="/create-pool" element={<PageWrapper><CreatePool /></PageWrapper>} />

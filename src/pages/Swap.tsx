@@ -1,8 +1,5 @@
 import { SEO } from '@/components/seo/SEO';
 import { SwapCard } from '@/components/swap/SwapCard';
-import { WrapCard } from '@/components/swap/WrapCard';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getChainMeta, isSupportedChain, SUPPORTED_CHAINS } from '@/config/chains';
 import { useChainId } from 'wagmi';
@@ -31,8 +28,6 @@ export default function Swap() {
   const supported = isSupportedChain(chainId);
   const activeChain = SUPPORTED_CHAINS.find((chain) => chain.id === chainId);
   const chainMeta = getChainMeta(chainId);
-  const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'wrap' ? 'wrap' : 'swap';
 
   return (
     <div className="min-h-[calc(100vh-80px)] px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
@@ -73,18 +68,7 @@ export default function Swap() {
 
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
           <section aria-label="Token swap" className="min-w-0 w-full">
-            <Tabs defaultValue={initialTab}>
-              <TabsList className="mb-4 grid w-full max-w-xs grid-cols-2">
-                <TabsTrigger value="swap">Swap</TabsTrigger>
-                <TabsTrigger value="wrap">Wrap / Unwrap</TabsTrigger>
-              </TabsList>
-              <TabsContent value="swap" className="mt-0">
-                <SwapCard />
-              </TabsContent>
-              <TabsContent value="wrap" className="mt-0">
-                <WrapCard />
-              </TabsContent>
-            </Tabs>
+            <SwapCard />
           </section>
 
           <aside className="flex flex-col gap-4">
