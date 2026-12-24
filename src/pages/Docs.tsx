@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { WalletButton } from '@/components/wallet/WalletButton';
+import { SmartContractsSection } from '@/components/docs/SmartContractsSection';
 
 // Sidebar navigation structure
 const sidebarSections = [
@@ -60,20 +61,6 @@ const sidebarSections = [
 const allNavItems = sidebarSections.flatMap(s => s.items);
 
 // Content sections data
-const contracts = [
-  { name: 'Factory', address: '0x8705875084c72C0cDC01c1Ac36A807808c8E5850', description: 'Creates new trading pairs' },
-  { name: 'Router', address: '0x2a148962b95AeD00FFE53083C9711F47933d320c', description: 'Handles swap routing' },
-  { name: 'WQMS', address: '0x44692304DbBC87a9f06925118c19306ff5658Eb7', description: 'Wrapped QMS token' },
-  { name: 'UniswapV2 Library', address: '0x0177E73214265D1d6f29a273155803Af5Bf47cFa', description: 'AMM helper library' },
-  { name: 'Multicall', address: '0x05466944d61662225ad19916725975230bb5b2B7', description: 'Batch contract calls' },
-  { name: 'MultiPoolFarm', address: '0x25E7345084F79efC1b296d0c4a1B664191544bC4', description: 'MultiPool farming/staking' },
-  { name: 'QTX', address: '0x1C9FAFD0A5803d51EB2BEb9D54304cAe574734CF', description: 'QuantaX token' },
-  { name: 'BNB', address: '0x66E5cbb0325Ab93B42c16592Be91456cc195E427', description: 'Configured BNB token' },
-  { name: 'ETH', address: '0xD63E956AA7F0c0B203119Ec0876731ABA04aAfCe', description: 'Configured ETH token' },
-  { name: 'MON', address: '0xA5A90E43Df65AD62E45Edc526A1FD147cdDea6c8', description: 'Configured MON token' },
-  { name: 'HYPE', address: '0xcbB2710cd31c8d32a9519004ECd1bF458A43A478', description: 'Configured HYPE token' },
-];
-
 const tokens = [
   { symbol: 'QMS', name: 'QMS (Native)', type: 'Native Gas Token' },
   { symbol: 'WQMS', name: 'Wrapped QMS', type: 'Wrapped Native' },
@@ -459,37 +446,6 @@ function SectionTechStack() {
   );
 }
 
-function SectionSmartContracts() {
-  return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Smart Contracts</h1>
-      <p className="text-muted-foreground">All contracts deployed on QMS Testnet (Chain ID: 19480).</p>
-
-      <div className="space-y-3">
-        {contracts.map((c, i) => (
-          <div key={i} className="bg-card border border-border rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                <Code className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm">{c.name}</h3>
-                <p className="text-xs text-muted-foreground">{c.description}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <code className="text-xs bg-muted px-2 py-1 rounded font-mono">{c.address.slice(0, 10)}...{c.address.slice(-8)}</code>
-              <a href={`https://testnet.qmsscan.io/address/${c.address}`} target="_blank" rel="noopener noreferrer" className="p-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-colors">
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SectionSupportedTokens() {
   return (
     <div className="space-y-6">
@@ -577,7 +533,7 @@ const sectionComponents: Record<string, () => JSX.Element> = {
   'slippage-price-impact': SectionSlippagePriceImpact,
   'lp-tokens-fees': SectionLPTokensFees,
   'technology-stack': SectionTechStack,
-  'smart-contracts': SectionSmartContracts,
+  'smart-contracts': SmartContractsSection,
   'supported-tokens': SectionSupportedTokens,
   'roadmap': SectionRoadmap,
   'faq': SectionFAQ,
